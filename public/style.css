@@ -1,0 +1,320 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #faf7ef;
+  color: #253c31;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid #a6b4a2;
+  border-radius: 8px;
+  padding: 8px 15px;
+}
+button:hover {
+  background: #e5ecdd;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #ca5830;
+  outline-offset: 2px;
+}
+header {
+  height: 84px;
+  max-width: 1300px;
+  margin: auto;
+  padding: 0 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #c5cdbe;
+}
+.brand {
+  color: inherit;
+  text-decoration: none;
+  font:
+    bold 30px Georgia,
+    serif;
+  letter-spacing: -1.6px;
+}
+.brand i {
+  font-weight: 400;
+}
+.mark {
+  color: #bf4d2d;
+  margin-right: 5px;
+}
+main {
+  max-width: 1230px;
+  margin: 54px auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  align-items: start;
+  gap: 5%;
+  padding: 0 4%;
+}
+.desk {
+  min-height: 64vh;
+  display: flex;
+  flex-direction: column;
+}
+.eyebrow,
+#city {
+  font:
+    600 11px/1.6 ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+}
+.mast {
+  padding: 34px 32px 27px;
+  background: #e1e9d7;
+  border-radius: 20px;
+}
+.mast h1 {
+  font:
+    normal clamp(38px, 5.4vw, 77px)/1.05 Georgia,
+    serif;
+  letter-spacing: -0.065em;
+  margin: 15px 0 8px;
+}
+.mast h1 span {
+  color: #b34125;
+  font-style: italic;
+}
+.mast p {
+  margin: 0;
+}
+.total,
+.modalhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+#suggestions button {
+  border-radius: 99px;
+  font-size: 13px;
+}
+#feed {
+  flex: 1;
+  max-height: 46vh;
+  overflow: auto;
+}
+.bubble {
+  max-width: 89%;
+  margin: 12px 0;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #eaece1;
+  white-space: pre-line;
+}
+.user {
+  margin-left: auto;
+  width: fit-content;
+  background: #2f5143;
+  color: white;
+}
+.trace {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: #536256;
+  padding: 7px 12px;
+}
+#compose {
+  display: flex;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #a4b29c;
+  border-radius: 12px;
+  padding: 8px;
+  margin-top: 16px;
+}
+#prompt {
+  flex: 1;
+  border: 0;
+  min-width: 0;
+  background: transparent;
+  padding: 6px;
+}
+#compose button,
+.primary {
+  background: #28503c;
+  color: #fff;
+  border: 0;
+}
+#compose button {
+  font-size: 22px;
+}
+aside {
+  background: #fffefa;
+  padding: 28px 24px;
+  border: 1px solid #dbd7c7;
+  border-top: 5px solid #b95032;
+  box-shadow: 0 5px 13px #302c1c09;
+  border-radius: 3px;
+}
+h2 {
+  font:
+    normal 32px/1.1 Georgia,
+    serif;
+  letter-spacing: -1px;
+  margin: 10px 0 15px;
+}
+#city {
+  letter-spacing: 0.02em;
+  color: #677260;
+}
+hr {
+  border: 0;
+  border-top: 1px dashed #b8b9a6;
+  margin: 22px 0;
+}
+.total {
+  font-size: 19px;
+}
+.primary {
+  width: 100%;
+  margin-top: 17px;
+  padding: 12px;
+}
+.primary:hover,
+#compose button:hover {
+  background: #39664f;
+}
+.line {
+  margin: 13px 0;
+}
+.line small {
+  display: block;
+  color: #586a5d;
+}
+#tracking {
+  margin-top: 15px;
+  font-size: 14px;
+}
+dialog {
+  color: inherit;
+  background: #fcfaf4;
+  border: 1px solid #b7c1b2;
+  border-radius: 14px;
+  padding: 24px;
+  width: min(440px, 95vw);
+  max-height: 90vh;
+}
+dialog::backdrop {
+  background: #203b2c66;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+label {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+label input,
+label select {
+  border: 1px solid #adb9a7;
+  border-radius: 6px;
+  background: white;
+  padding: 6px 9px;
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#allergens {
+  display: flex;
+  gap: 2px 9px;
+  flex-wrap: wrap;
+}
+#allergens label {
+  display: flex;
+  align-items: center;
+}
+#error {
+  color: #aa3219;
+}
+#formnote {
+  font-size: 13px;
+}
+#close {
+  border: 0;
+  font-size: 24px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  header {
+    height: 66px;
+  }
+  header button {
+    font-size: 12px;
+  }
+  main {
+    margin: 22px auto;
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .desk {
+    min-height: 50vh;
+  }
+  .mast {
+    padding: 24px;
+  }
+  aside {
+    padding: 20px;
+  }
+  #feed {
+    max-height: 48vh;
+  }
+}
+.mast,.modalhead{background:#193e33;color:#fff8e6;position:relative;overflow:hidden;isolation:isolate}
+.mast::after,.modalhead::after{content:"";position:absolute;z-index:-1;width:190px;height:190px;border-radius:50%;right:-55px;top:-55px;background:repeating-radial-gradient(circle at center,#f4ad61 0 1px,transparent 2px 13px);opacity:.5}
+body .mast{background-color:#193e33;border-radius:14px;padding:36px}
+body .mast h1 span{color:#ffc080}
+body dialog{width:min(560px,95vw);padding:0;border:1px solid #9dad99;border-radius:14px;box-shadow:0 18px 72px #183b3240}
+#prefs{padding:0 24px 20px}
+.modalhead{margin:0 -24px 14px;padding:16px 24px}
+.modalhead #close{color:white}
+#profilefields:not([hidden]),#credentials:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+#profilefields .pair,#profilefields .eyebrow,#allergens{grid-column:1/-1}
+#prefs label{font-size:13px;font-weight:600}
+#prefs input:not([type=checkbox]),#prefs select{padding:9px 10px;border-radius:8px;background:#fffef8}
+#allergens label{background:#eef1e6;border-radius:18px;padding:4px 9px}
+#error:not(:empty){background:#ffeadf;padding:10px;border-radius:8px}
+#compose[aria-busy=true] button{font-size:0}
+#compose[aria-busy=true] button::after{content:"…";font-size:22px}
+@media(max-width:520px){#profilefields:not([hidden]),#credentials:not([hidden]){grid-template-columns:1fr}body .mast{padding:22px}#prefs{padding-inline:16px}.modalhead{margin-inline:-16px}}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Twiggy Genie · Order desk</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><span class="mark">✳</span> Twiggy <i>Genie</i></a
+      ><button id="account">Account & preferences</button>
+    </header>
+    <main>
+      <section class="desk">
+        <div class="mast">
+          <div class="eyebrow">THE ORDER DESK</div>
+          <h1>What's cooking<span>?</span></h1>
+          <p>Tell Genie what you’re craving.</p>
+        </div>
+        <div id="suggestions">
+          <button>Something spicy under ₹300</button
+          ><button>Find me a dosa</button><button>A dessert under ₹150</button>
+        </div>
+        <div id="feed" role="log" aria-live="polite"></div>
+        <form id="compose">
+          <label class="sr" for="prompt">Your message</label
+          ><input
+            id="prompt"
+            maxlength="1500"
+            placeholder="Message Genie…"
+            required
+            autocomplete="off"
+          /><button aria-label="Send message">↑</button>
+        </form>
+      </section>
+      <aside>
+        <div class="eyebrow">YOUR ORDER</div>
+        <h2>Kitchen ticket</h2>
+        <div id="city"></div>
+        <hr />
+        <div id="items">Your cart is empty.</div>
+        <hr />
+        <div class="total">Total <strong id="total">₹0</strong></div>
+        <button class="primary" id="review" disabled>Review order</button>
+        <div id="tracking" aria-live="polite"></div>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <form id="prefs">
+        <div class="modalhead">
+          <h2>Your preferences</h2>
+          <button type="button" id="close" aria-label="Close">×</button>
+        </div>
+        <label
+          >Account<select id="mode">
+            <option value="guest">Guest profile</option>
+            <option value="signup">Create an account</option>
+            <option value="login">Log in</option>
+          </select></label
+        >
+        <fieldset id="credentials" hidden>
+          <label>Email<input id="email" type="email" /></label
+          ><label
+            >Password<input id="password" type="password" minlength="8"
+          /></label>
+        </fieldset>
+        <fieldset id="profilefields">
+          <label
+            >City<select id="location">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+              <option>Hyderabad</option>
+            </select></label
+          >
+          <label
+            >Delivery address<input
+              id="address"
+              maxlength="300"
+              placeholder="Street and building"
+          /></label>
+          <div class="pair">
+            <label
+              >Latitude<input
+                id="lat"
+                type="number"
+                step="any"
+                min="-90"
+                max="90" /></label
+            ><label
+              >Longitude<input
+                id="lng"
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+            /></label>
+          </div>
+          <label
+            >Diet<select id="diet">
+              <option value="veg">Vegetarian</option>
+              <option value="nonveg">Non-vegetarian</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+            </select></label
+          ><label
+            >Order budget (₹)<input
+              id="budget"
+              type="number"
+              min="1"
+              value="500"
+              required
+          /></label>
+          <div class="eyebrow">ALLERGENS TO EXCLUDE</div>
+          <div id="allergens"></div>
+        </fieldset>
+        <p id="formnote"></p>
+        <p role="alert" id="error"></p>
+        <button class="primary">Continue</button>
+      </form>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

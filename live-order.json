@@ -1,0 +1,68 @@
+{
+  "turns": [
+    {
+      "text": "Find me a dosa",
+      "kind": "preview",
+      "message": "1 Ã— Masala Dosa (Large) comes to â‚¹272. Place this order?",
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "model_responses": [
+        {
+          "model": "gemini-3.1-flash-lite",
+          "input_tokens": 477,
+          "output_tokens": 17,
+          "function_name": "search_restaurants"
+        }
+      ]
+    },
+    {
+      "text": "make it two",
+      "kind": "preview",
+      "message": "2 Ã— Masala Dosa (Large) comes to â‚¹544. Place this order?",
+      "calls": [
+        "view_cart",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "model_responses": []
+    },
+    {
+      "text": "yes place this order",
+      "kind": "placed",
+      "message": "Order TG-f42ESf0ADmYc is placed. You can track it here.",
+      "order_id": "TG-f42ESf0ADmYc",
+      "calls": [
+        "place_order"
+      ],
+      "model_responses": []
+    }
+  ],
+  "order": {
+    "order_id": "TG-f42ESf0ADmYc",
+    "created_at": 1798024955554,
+    "cart": {
+      "items": [
+        {
+          "id": "D2118",
+          "restaurant_id": "R085",
+          "name": "Masala Dosa (Large)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 272,
+          "prep_minutes": 12,
+          "rating": 4.8,
+          "quantity": 2,
+          "eta_minutes": 18
+        }
+      ],
+      "total": 544
+    },
+    "status": "PLACED"
+  }
+}

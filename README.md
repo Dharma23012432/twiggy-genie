@@ -1,0 +1,84 @@
+# Twiggy Genie
+
+A food-ordering web app and authenticated MCP server for the supplied Twiggy catalogue. Genie serves 120 restaurants and 3,000 dishes in six cities. Chat, external assistants and the commerce API share the same cart and checkout rules.
+
+## Run locally
+
+Use Node.js 22.18 or later. Copy `.env.example` to `.env` if the file does not yet exist. Set `GEMINI_API_KEY` to your Gemini free-tier key. Set GEMINI_MODEL to select a tool-capable model. The verified default is `gemini-3.1-flash-lite`. Then run the following commands in the project directory.
+
+```sh
+npm ci
+npm start
+```
+
+Open [Twiggy Genie](http://localhost:3000). Choose a guest profile or create an account. For a quick walkthrough, select Bengaluru, vegetarian and a ₹1,000 budget. Send **Find me a dosa**, then **make it two**. Review the quantity and total on the kitchen ticket. Send **yes** to place the simulated order and watch its status change in chat.
+
+The app stores accounts, carts and orders in `var/twiggy.sqlite`. Genie calls Gemini for new food searches. Gemini interprets free-form searches and edits, including absolute quantities, incremental quantities and swaps. Each interpretation includes only the current request and a compact cart summary. The application validates the resulting edit and previews the changed cart. Whole-message approval, refusal, explicit preview and order tracking are code-defined transitions. “Yes place this order.” submits the active preview. “Yes but make it two” changes the quantity and shows a new preview. “No” keeps the cart and withdraws approval.
+
+## Connect an MCP assistant
+
+Create a fresh evaluation account with PowerShell:
+
+```powershell
+$profile = @{ diet = 'veg'; city = 'Bengaluru'; allergens = @('peanut'); budget = 500 }
+$session = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/eval/token -ContentType application/json -Body ($profile | ConvertTo-Json)
+$session.token
+```
+
+In MCP Inspector or a client that supports custom bearer headers, select **Streamable HTTP**, enter `http://localhost:3000/mcp`, and set `Authorization` to `Bearer <token>`. Use the deployment's HTTPS address for a remote client. Tokens expire after seven days. Each call to the evaluation endpoint creates an independent user.
+
+| Tool | Example arguments |
+| --- | --- |
+| search_restaurants | `{"cuisine":"South Indian","max_price":300,"max_eta":35,"min_spice":3}` |
+| get_menu | `{"restaurant_id":"R001"}` |
+| add_to_cart | `{"dish_id":"D0001","quantity":1}` |
+| view_cart | `{}` |
+| preview_order | `{}` |
+| place_order | `{"confirmation_id":"<id from preview>"}` |
+| track_order | `{"order_id":"<id from checkout>"}` |
+| cancel_order | `{"order_id":"<id from checkout>"}` |
+
+Discover full input and output schemas with `tools/list`. Search returns up to five ranked matching dishes per restaurant. The menu tool returns all matches. Search price limits apply per dish. The profile budget and optional `add_to_cart.max_total` apply to the whole cart. To edit, use `mode: "set"` with an absolute quantity. Zero removes a line. To swap, include the original ID as `replace_dish_id` with the new dish ID and desired quantity.
+
+Show the preview before asking for approval. A purchase over ₹2,000 returns a second confirmation ID on the first placement call. Show the total and ask again before sending that ID. The Genie UI implements both prompts.
+
+## Tests and evaluation
+
+```sh
+npm test
+npm run eval
+```
+
+Both commands start an isolated HTTP server with an in-memory database. Tests use a local model fixture. `npm run eval` requires the real key and sends the supplied requests to Gemini. It writes `eval-live.json` with the model, token usage, latency, MCP calls, task outcomes and reasons for failures. Provider cost is estimated on the assumption of a free-tier account. The previous Groq live evaluation scored 35/40 with zero observed constraint violations, 3.10 MCP calls and 596 ms average scored chat latency. Twenty-five HTTP 429 attempts were deferred and excluded. Estimated free-tier cost was USD 0. See [full report](eval-groq.json). The five unmet outcomes are detailed below. Gemini verification used one live browser checkout to conserve quota. See [order trace](live-order.json) and [screenshots](screens/).
+
+| Local fixture comparison, reproduced with `node eval.js --fixture` | Result |
+| --- | ---: |
+| Task success | 35/40 (87.5%) |
+| Observed constraint violations | 0 |
+| Average MCP tool calls per intent | 3.10 |
+| Mean chat latency per intent on one fixture run | 88 ms |
+| Provider cost in fixture mode | USD 0 |
+
+The evaluator sends each original intent through the web chat endpoint. For a proposed cart it follows up with “yes” and verifies the placed order against the previewed cart. Latency includes chat turns and their MCP calls. Setup and evaluator-side inspection are excluded. The cost metric covers model usage only. Many of the 40 samples repeat a request with different profiles. The score describes these fixtures, not hidden tests.
+
+**Five unmet outcomes.** Intent 5 requests ten paneer biryanis in Pune with a ₹400 budget. The catalogue has no open biryani restaurant there, so the request stops before the high-value prompt. Intents 15 and 29 request chicken biryani in Delhi and Pune. Neither city has an open biryani restaurant. Intents 20 and 34 request dessert in Mumbai and Hyderabad, where the seed has no open dessert restaurant. The app explains that it cannot find a match and keeps the cart empty. The evaluator counts these outcomes as misses. A dedicated test exercises both confirmations with an eligible ₹2,058 cart.
+
+**A regression found during checkout testing.** A search for dosa once selected gulab jamun from a restaurant with “Dosa” in its name. Dish searches now match dish text, while restaurant-name matches require the whole name. A regression test checks the dish actually added.
+
+## Gemini tool calling
+
+The server loads `.env` beside `planner.js`. Gemini receives the food request and two function definitions, `search_restaurants` and `ask_clarification`. Genie validates the arguments, applies user constraints and executes the authenticated MCP search. The model has no placement capability or bearer token. Missing credentials or invalid provider replies stop that search. See the [requirement-by-requirement audit](AUDIT.md) and [Gemini tool-use documentation](https://ai.google.dev/gemini-api/docs/function-calling).
+
+## Deploy
+
+The included Dockerfile runs one Node service. From the project directory:
+
+```sh
+docker build -t twiggy-genie .
+docker run --rm --env-file .env -p 3000:3000 -v twiggy-data:/app/var twiggy-genie
+```
+
+For a public instance, deploy the container behind HTTPS, mount a writable persistent volume at `/app/var`, and set `PUBLIC_ORIGIN` to the web origin. The app reads `PORT` (default 3000), `HOST` (default 0.0.0.0), and `DB_PATH`. Use a single application instance with this SQLite setup. The service exposes the web app at `/` and MCP at `/mcp`. Apply rate limits at the public ingress for signup, login and evaluation token creation.
+
+The submission brief asks for a public GitHub repository created after unlock and a reachable MCP URL. These are publication steps for the repository owner. This bundle contains the source and deployment configuration. See [ARCHITECTURE.md](ARCHITECTURE.md) for the data flow and implementation decisions.
+

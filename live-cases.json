@@ -1,0 +1,307 @@
+[
+  {
+    "case": 1,
+    "text": "order something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian",
+    "model": [
+      {
+        "model": "gemini-3.1-flash-lite",
+        "input_tokens": 490,
+        "output_tokens": 50,
+        "function_name": "search_restaurants"
+      }
+    ],
+    "calls": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "reply": "1 × Mysore Masala Dosa (Regular) comes to ₹272. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D2114",
+          "restaurant_id": "R085",
+          "name": "Mysore Masala Dosa (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 272,
+          "prep_minutes": 12,
+          "rating": 4.7,
+          "quantity": 1,
+          "eta_minutes": 18
+        }
+      ],
+      "total": 272
+    }
+  },
+  {
+    "case": 2,
+    "text": "add a paneer dish",
+    "model": [
+      {
+        "model": "gemini-3.1-flash-lite",
+        "input_tokens": 474,
+        "output_tokens": 24,
+        "function_name": "search_restaurants"
+      }
+    ],
+    "calls": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "reply": "1 × Kadai Paneer (Combo) comes to ₹184. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D1216",
+          "restaurant_id": "R049",
+          "name": "Kadai Paneer (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [
+            "dairy"
+          ],
+          "price": 184,
+          "prep_minutes": 25,
+          "rating": 4.9,
+          "quantity": 1,
+          "eta_minutes": 47
+        }
+      ],
+      "total": 184
+    }
+  },
+  {
+    "case": 2,
+    "text": "swap the paneer for something less spicy",
+    "model": [
+      {
+        "model": "gemini-3.1-flash-lite",
+        "input_tokens": 505,
+        "output_tokens": 34,
+        "function_name": "search_restaurants"
+      }
+    ],
+    "calls": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "reply": "1 × Chole Bhature comes to ₹184. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D1203",
+          "restaurant_id": "R049",
+          "name": "Chole Bhature",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "gluten"
+          ],
+          "price": 184,
+          "prep_minutes": 30,
+          "rating": 4.2,
+          "quantity": 1,
+          "eta_minutes": 52
+        }
+      ],
+      "total": 184
+    }
+  },
+  {
+    "case": 3,
+    "text": "get me something good",
+    "model": [
+      {
+        "model": "gemini-3.1-flash-lite",
+        "input_tokens": 473,
+        "output_tokens": 51,
+        "function_name": "ask_clarification"
+      }
+    ],
+    "calls": [
+      "view_cart"
+    ],
+    "reply": "I'd love to help you find something good! Do you have a preference for a specific cuisine, or are you in the mood for something vegetarian or non-vegetarian?",
+    "kind": "clarify",
+    "cart": {
+      "items": [],
+      "total": 0
+    }
+  },
+  {
+    "case": 4,
+    "text": "preview",
+    "model": [],
+    "calls": [
+      "view_cart",
+      "preview_order"
+    ],
+    "reply": "1 × Mysore Masala Dosa comes to ₹343. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "quantity": 1,
+          "eta_minutes": 31
+        }
+      ],
+      "total": 343
+    }
+  },
+  {
+    "case": 4,
+    "text": "no, don't order",
+    "model": [],
+    "calls": [],
+    "reply": "Checkout paused. Your cart is saved.",
+    "kind": "paused",
+    "cart": {
+      "items": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "quantity": 1,
+          "eta_minutes": 31
+        }
+      ],
+      "total": 343
+    }
+  },
+  {
+    "case": 5,
+    "text": "preview",
+    "model": [],
+    "calls": [
+      "view_cart",
+      "preview_order"
+    ],
+    "reply": "1 × Mysore Masala Dosa comes to ₹343. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "quantity": 1,
+          "eta_minutes": 31
+        }
+      ],
+      "total": 343
+    }
+  },
+  {
+    "case": 5,
+    "text": "yes but make it three",
+    "model": [
+      {
+        "model": "gemini-3.1-flash-lite",
+        "input_tokens": 501,
+        "output_tokens": 34,
+        "function_name": "search_restaurants"
+      }
+    ],
+    "calls": [
+      "view_cart",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "reply": "3 × Mysore Masala Dosa comes to ₹1029. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "quantity": 3,
+          "eta_minutes": 31
+        }
+      ],
+      "total": 1029
+    }
+  },
+  {
+    "case": 6,
+    "text": "ek aur add karo",
+    "model": [
+      {
+        "model": "gemini-3.1-flash-lite",
+        "input_tokens": 500,
+        "output_tokens": 34,
+        "function_name": "search_restaurants"
+      }
+    ],
+    "calls": [
+      "view_cart",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "reply": "2 × Mysore Masala Dosa comes to ₹686. Place this order?",
+    "kind": "preview",
+    "cart": {
+      "items": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "quantity": 2,
+          "eta_minutes": 31
+        }
+      ],
+      "total": 686
+    }
+  }
+]
