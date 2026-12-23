@@ -66,6 +66,62 @@ test("Gemini adapter consumes a validated tool call over fixture HTTP", async ()
     stub.close();
   }
 });
+test("Gemini adapter retries transient 503 and timeout before succeeding", async () => {
+  const { createServer } = await import("node:http");
+  const { once } = await import("node:events");
+  const { interpret } = await import("./planner.js");
+  let attempts = 0;
+  const stub = createServer(async (req, res) => {
+    req.resume();
+    attempts++;
+    if (attempts === 1) {
+      res.writeHead(503);
+      res.end("Service Unavailable");
+      return;
+    }
+    if (attempts === 2) {
+      await new Promise((r) => setTimeout(r, 300));
+      res.end("{}");
+      return;
+    }
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              tool_calls: [
+                {
+                  function: {
+                    name: "search_restaurants",
+                    arguments: '{"dish":"idli"}',
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+  });
+  const keys = ["TEST_MODEL_URL", "NODE_ENV", "GEMINI_API_KEY", "GEMINI_TIMEOUT_MS"];
+  const prev = keys.map((k) => process.env[k]);
+  try {
+    stub.listen(0, "127.0.0.1");
+    await once(stub, "listening");
+    process.env.TEST_MODEL_URL = "http://127.0.0.1:" + stub.address().port;
+    process.env.NODE_ENV = "test";
+    process.env.GEMINI_API_KEY = "fixture";
+    process.env.GEMINI_TIMEOUT_MS = "100";
+    assert.deepEqual(await interpret("idli"), { dish: "idli" });
+    assert.equal(attempts, 3);
+  } finally {
+    for (const [i, k] of keys.entries()) {
+      if (prev[i] === undefined) delete process.env[k];
+      else process.env[k] = prev[i];
+    }
+    stub.close();
+  }
+});
 const call = (t, n, a = {}) => app.api("/api/tools/" + n, a, t);
 test("official MCP client authenticates, discovers eight typed tools and calls one", async () => {
   const token = await app.token(p),

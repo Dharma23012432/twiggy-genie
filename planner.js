@@ -121,18 +121,47 @@ export async function interpret(text, onUsage, items=[]) {
       parallel_tool_calls: false,
     }),
   };
+  const timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 30000;
   let result;
   for (let attempt = 0; attempt < 3; attempt++) {
-    result = await fetch(url, {
-      ...options,
-      signal: AbortSignal.timeout(30000),
-    });
-    if(result.status!==429)break;
-    const retry_at=retryTime(result.headers.get("retry-after"),attempt);
-    await result.body?.cancel();
-    if(process.env.EVAL_SCHEDULE_RETRIES==="1"||attempt===2||retry_at-Date.now()>60000)
-      throw Object.assign(Error("Genie is waiting for more model capacity. Your cart is saved. Please try again after "+new Date(retry_at).toISOString()),{code:"RATE_LIMITED",retry_at});
-    await delay(Math.max(0,retry_at-Date.now()));
+    try {
+      result = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      const transient =
+        e.name === "TimeoutError" ||
+        e.name === "AbortError" ||
+        e.name === "TypeError";
+      if (!transient || attempt === 2) throw e;
+      await delay(1000 * 2 ** attempt);
+      continue;
+    }
+    if (result.status === 429) {
+      const retry_at = retryTime(result.headers.get("retry-after"), attempt);
+      await result.body?.cancel();
+      if (
+        process.env.EVAL_SCHEDULE_RETRIES === "1" ||
+        attempt === 2 ||
+        retry_at - Date.now() > 60000
+      )
+        throw Object.assign(
+          Error(
+            "Genie is waiting for more model capacity. Your cart is saved. Please try again after " +
+              new Date(retry_at).toISOString(),
+          ),
+          { code: "RATE_LIMITED", retry_at },
+        );
+      await delay(Math.max(0, retry_at - Date.now()));
+      continue;
+    }
+    if ([500, 502, 503, 504].includes(result.status) && attempt < 2) {
+      await result.body?.cancel();
+      await delay(1000 * 2 ** attempt);
+      continue;
+    }
+    break;
   }
   if (!result.ok)
     throw Error(

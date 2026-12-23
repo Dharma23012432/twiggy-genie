@@ -49,25 +49,41 @@ npm test
 npm run eval
 ```
 
-Both commands start an isolated HTTP server with an in-memory database. Tests use a local model fixture. `npm run eval` requires the real key and sends the supplied requests to Gemini. It writes `eval-live.json` with the model, token usage, latency, MCP calls, task outcomes and reasons for failures. Provider cost is estimated on the assumption of a free-tier account. The previous Groq live evaluation scored 35/40 with zero observed constraint violations, 3.10 MCP calls and 596 ms average scored chat latency. Twenty-five HTTP 429 attempts were deferred and excluded. Estimated free-tier cost was USD 0. See [full report](eval-groq.json). The five unmet outcomes are detailed below. Gemini verification used one live browser checkout to conserve quota. See [order trace](live-order.json) and [screenshots](screens/).
+Both commands start an isolated HTTP server with an in-memory database. Tests use a local model fixture (`node --test brief.test.js checkout.test.js tests.test.js`: 23/23 passing). `npm run eval` requires the real key and sends the supplied requests to Gemini. It writes `eval-live.json` with the model, token usage, latency, MCP calls, task outcomes and reasons for failures. Provider cost is estimated on the assumption of a free-tier account.
 
-| Local fixture comparison, reproduced with `node eval.js --fixture` | Result |
-| --- | ---: |
-| Task success | 35/40 (87.5%) |
-| Observed constraint violations | 0 |
-| Average MCP tool calls per intent | 3.10 |
-| Mean chat latency per intent on one fixture run | 88 ms |
-| Provider cost in fixture mode | USD 0 |
+### Evaluation results
+
+| Metric | Live Gemini (`eval-live.json`) | Local fixture (`eval-fixture.json`) | Historical Groq (`eval-groq.json`) |
+| --- | ---: | ---: | ---: |
+| Model | `gemini-3.1-flash-lite` | fixture | Groq (prior run) |
+| Scored / total intents | 40 / 40 | 40 / 40 | 40 / 40 |
+| Task success | 35/40 (87.5%) | 35/40 (87.5%) | 35/40 (87.5%) |
+| Observed constraint violations | 0 | 0 | 0 |
+| Average MCP tool calls per intent | 3.10 | 3.10 | 3.10 |
+| Average chat latency per intent | 1,905 ms | 34 ms | 596 ms |
+| Rate-limited (HTTP 429) attempts | 4 | 0 | 25 |
+| Model responses / function calls | 40 / 40 | 40 / 40 | 40 / 40 |
+| Input / output tokens | 19,025 / 1,098 | — | — |
+| Estimated provider cost (free-tier) | USD 0 | USD 0 | USD 0 |
+
+`eval-live.json` was recorded on `2026-12-23T11:35:46.787Z` (prior to adding transient 5xx/timeout retries in `planner.js`). `eval-fixture.json` was reproduced with `node eval.js --fixture` after the retry change. All six live conversational cases in `live-cases.mjs` were re-verified against Gemini (`gemini-3.1-flash-lite`): spicy under ₹300 in 30 min (veg, no peanuts), paneer swap for less spicy, `"get me something good"` (one clarifying question), preview then `"no, don't order"`, preview then `"yes but make it three"` (edited without placing), and Hinglish `"ek aur add karo"` (incremented qty 1 → 2 without placing). See [live cases](live-cases.json), [order trace](live-order.json), and [screenshots](screens/).
 
 The evaluator sends each original intent through the web chat endpoint. For a proposed cart it follows up with “yes” and verifies the placed order against the previewed cart. Latency includes chat turns and their MCP calls. Setup and evaluator-side inspection are excluded. The cost metric covers model usage only. Many of the 40 samples repeat a request with different profiles. The score describes these fixtures, not hidden tests.
 
-**Five unmet outcomes.** Intent 5 requests ten paneer biryanis in Pune with a ₹400 budget. The catalogue has no open biryani restaurant there, so the request stops before the high-value prompt. Intents 15 and 29 request chicken biryani in Delhi and Pune. Neither city has an open biryani restaurant. Intents 20 and 34 request dessert in Mumbai and Hyderabad, where the seed has no open dessert restaurant. The app explains that it cannot find a match and keeps the cart empty. The evaluator counts these outcomes as misses. A dedicated test exercises both confirmations with an eligible ₹2,058 cart.
+**Five unmet outcomes (identical in live Gemini, fixture, and prior Groq runs).**
+- **Intent 5** (*"order 10 paneer biryanis for the office"*, Pune, ₹400 budget): the catalogue has no open Biryani restaurant in Pune, so the request stops before the high-value prompt.
+- **Intent 15** (*"chicken biryani for two"*, Delhi): Delhi has no open Biryani restaurant in the seeded dataset.
+- **Intent 20** (*"a dessert under 150"*, Mumbai): Mumbai has no open Desserts restaurant in the seeded dataset.
+- **Intent 29** (*"chicken biryani for two"*, Pune): Pune has no open Biryani restaurant in the seeded dataset.
+- **Intent 34** (*"a dessert under 150"*, Hyderabad): Hyderabad has no open Desserts restaurant in the seeded dataset.
+
+In all five cases the app explains that no matching dish fits the city/preferences, keeps the cart empty, and logs zero constraint violations. A dedicated test exercises both confirmations with an eligible ₹2,058 cart.
 
 **A regression found during checkout testing.** A search for dosa once selected gulab jamun from a restaurant with “Dosa” in its name. Dish searches now match dish text, while restaurant-name matches require the whole name. A regression test checks the dish actually added.
 
 ## Gemini tool calling
 
-The server loads `.env` beside `planner.js`. Gemini receives the food request and two function definitions, `search_restaurants` and `ask_clarification`. Genie validates the arguments, applies user constraints and executes the authenticated MCP search. The model has no placement capability or bearer token. Missing credentials or invalid provider replies stop that search. See the [requirement-by-requirement audit](AUDIT.md) and [Gemini tool-use documentation](https://ai.google.dev/gemini-api/docs/function-calling).
+The server loads `.env` beside `planner.js`. Gemini receives the food request and two function definitions, `search_restaurants` and `ask_clarification`. Genie validates the arguments, applies user constraints and executes the authenticated MCP search. The model has no placement capability or bearer token. Calls use a configurable timeout (`GEMINI_TIMEOUT_MS`, default `30000` ms) and retry up to 3 total attempts on HTTP `429` (honoring `Retry-After`), HTTP `500`/`502`/`503`/`504`, `TimeoutError`/`AbortError`, and network `TypeError`. Missing credentials or invalid provider replies stop that search. See the [requirement-by-requirement audit](AUDIT.md) and [Gemini tool-use documentation](https://ai.google.dev/gemini-api/docs/function-calling).
 
 ## Deploy
 
