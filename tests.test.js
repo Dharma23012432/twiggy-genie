@@ -243,19 +243,21 @@ test("expiry and lifecycle use server time", async () => {
     db.prepare("INSERT INTO users(profile) VALUES(?)").run(JSON.stringify(p))
       .lastInsertRowid,
   );
-  run(id, "add_to_cart", { dish_id: "D0001" });
-  const v = run(id, "preview_order", {});
+  await run(id, "add_to_cart", { dish_id: "D0001" });
+  const v = await run(id, "preview_order", {});
   db.prepare(
     "UPDATE users SET preview=json_set(preview,'$.expires_at',0) WHERE id=?",
   ).run(id);
-  assert.throws(
-    () => run(id, "place_order", { confirmation_id: v.confirmation_id }),
+  await assert.rejects(
+    run(id, "place_order", { confirmation_id: v.confirmation_id }),
     /expired/,
   );
-  const preview = run(id, "preview_order", {}),
-    o = run(id, "place_order", {
-      confirmation_id: preview.confirmation_id,
-    }).order;
+  const preview = await run(id, "preview_order", {}),
+    o = (
+      await run(id, "place_order", {
+        confirmation_id: preview.confirmation_id,
+      })
+    ).order;
   for (const [i, status] of [
     "PLACED",
     "ACCEPTED",
@@ -268,12 +270,12 @@ test("expiry and lifecycle use server time", async () => {
       o.order_id,
     );
     assert.equal(
-      run(id, "track_order", { order_id: o.order_id }).status,
+      (await run(id, "track_order", { order_id: o.order_id })).status,
       status,
     );
   }
-  assert.throws(
-    () => run(id, "cancel_order", { order_id: o.order_id }),
+  await assert.rejects(
+    run(id, "cancel_order", { order_id: o.order_id }),
     /Too late/,
   );
 });

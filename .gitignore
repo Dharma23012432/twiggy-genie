@@ -3,3 +3,4 @@ var/
 .env
 *.sqlite*
 
+.neon

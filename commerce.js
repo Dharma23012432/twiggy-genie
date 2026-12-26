@@ -2,7 +2,15 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { z } from "zod";
+
+try {
+  process.loadEnvFile(fileURLToPath(new URL(".env", import.meta.url)));
+} catch (e) {
+  if (e.code !== "ENOENT") throw e;
+}
 
 const dataset = (name) =>
   JSON.parse(
@@ -50,30 +58,155 @@ export const centers = {
   Pune: [18.5204, 73.8567],
   Hyderabad: [17.385, 78.4867],
 };
+export const usePg = Boolean(
+  process.env.DATABASE_URL && process.env.DB_PATH !== ":memory:",
+);
+export const pool = usePg
+  ? new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 10,
+      ssl: { rejectUnauthorized: false },
+    })
+  : null;
 const file = process.env.DB_PATH || "var/twiggy.sqlite";
-if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
-export const db = new DatabaseSync(file);
-db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;
+if (!usePg && file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
+export const db = usePg ? null : new DatabaseSync(file);
+if (!usePg) {
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT NOT NULL,cart TEXT DEFAULT '[]',chat TEXT DEFAULT '{}',preview TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER REFERENCES users(id),expires INTEGER);
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid INTEGER REFERENCES users(id),created INTEGER,cart TEXT,cancelled INTEGER DEFAULT 0);`);
-export const row = (uid) =>
-  db.prepare("SELECT * FROM users WHERE id=?").get(uid);
+}
+export async function initDb() {
+  if (!usePg) return;
+  await pool.query(`
+CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT NOT NULL,cart TEXT NOT NULL DEFAULT '[]',chat TEXT NOT NULL DEFAULT '{}',preview TEXT);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created BIGINT NOT NULL,cart TEXT NOT NULL,cancelled INTEGER NOT NULL DEFAULT 0);`);
+}
+export async function row(uid) {
+  if (usePg) {
+    const r = await pool.query("SELECT * FROM users WHERE id=$1", [uid]);
+    return r.rows[0];
+  }
+  return db.prepare("SELECT * FROM users WHERE id=?").get(uid);
+}
+export async function getUserByEmail(email) {
+  if (usePg) {
+    const r = await pool.query("SELECT * FROM users WHERE email=$1", [email]);
+    return r.rows[0];
+  }
+  return db.prepare("SELECT * FROM users WHERE email=?").get(email);
+}
+export async function createUser(profile) {
+  if (usePg) {
+    const r = await pool.query(
+      "INSERT INTO users(profile) VALUES($1) RETURNING id",
+      [JSON.stringify(profile)],
+    );
+    return Number(r.rows[0].id);
+  }
+  return Number(
+    db
+      .prepare("INSERT INTO users(profile) VALUES(?)")
+      .run(JSON.stringify(profile)).lastInsertRowid,
+  );
+}
+export async function createAccount(email, passwordHash, profile) {
+  if (usePg) {
+    const r = await pool.query(
+      "INSERT INTO users(email,password,profile) VALUES($1,$2,$3) ON CONFLICT (email) DO NOTHING RETURNING id",
+      [email, passwordHash, JSON.stringify(profile)],
+    );
+    return r.rows[0] ? Number(r.rows[0].id) : null;
+  }
+  const inserted = db
+    .prepare(
+      "INSERT OR IGNORE INTO users(email,password,profile) VALUES(?,?,?)",
+    )
+    .run(email, passwordHash, JSON.stringify(profile));
+  return inserted.changes ? Number(inserted.lastInsertRowid) : null;
+}
+export async function setProfile(uid, profile) {
+  if (usePg) {
+    await pool.query(
+      "UPDATE users SET profile=$1,cart='[]',preview=NULL,chat='{}' WHERE id=$2",
+      [JSON.stringify(profile), uid],
+    );
+    return;
+  }
+  db.prepare(
+    "UPDATE users SET profile=?,cart='[]',preview=NULL,chat='{}' WHERE id=?",
+  ).run(JSON.stringify(profile), uid);
+}
+export async function setChat(uid, state) {
+  if (usePg) {
+    await pool.query("UPDATE users SET chat=$1 WHERE id=$2", [
+      JSON.stringify(state),
+      uid,
+    ]);
+    return;
+  }
+  db.prepare("UPDATE users SET chat=? WHERE id=?").run(
+    JSON.stringify(state),
+    uid,
+  );
+}
+export async function clearPreviewIfMatch(uid, confirmationId) {
+  if (usePg) {
+    await pool.query(
+      "UPDATE users SET preview=NULL WHERE id=$1 AND preview IS NOT NULL AND (preview::jsonb)->>'confirmation_id'=$2",
+      [uid, confirmationId],
+    );
+    return;
+  }
+  db.prepare(
+    "UPDATE users SET preview=NULL WHERE id=? AND json_extract(preview,'$.confirmation_id')=?",
+  ).run(uid, confirmationId);
+}
+export async function clearPreviewAndConfirm(uid) {
+  if (usePg) {
+    await pool.query(
+      "UPDATE users SET chat=((chat::jsonb)-'confirm')::text,preview=NULL WHERE id=$1",
+      [uid],
+    );
+    return;
+  }
+  db.prepare(
+    "UPDATE users SET chat=json_remove(chat,'$.confirm'),preview=NULL WHERE id=?",
+  ).run(uid);
+}
 export const opaque = () => randomBytes(24).toString("base64url");
 const digest = (token) => createHash("sha256").update(token).digest("hex");
-export function issue(uid) {
+export async function issue(uid) {
   const token = opaque();
-  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-    digest(token),
-    uid,
-    Date.now() + 7 * 86400000,
-  );
+  const expires = Date.now() + 7 * 86400000;
+  if (usePg) {
+    await pool.query(
+      "INSERT INTO sessions(token,uid,expires) VALUES($1,$2,$3)",
+      [digest(token), uid, expires],
+    );
+  } else {
+    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+      digest(token),
+      uid,
+      expires,
+    );
+  }
   return { token };
 }
-export const identify = (token) =>
-  db
+export async function identify(token) {
+  if (usePg) {
+    const r = await pool.query(
+      "SELECT uid FROM sessions WHERE token=$1 AND expires>$2",
+      [digest(token), Date.now()],
+    );
+    return r.rows[0] ? Number(r.rows[0].uid) : undefined;
+  }
+  return db
     .prepare("SELECT uid FROM sessions WHERE token=? AND expires>?")
     .get(digest(token), Date.now())?.uid;
+}
 export function transaction(fn) {
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -279,26 +412,41 @@ const stages = [
   "OUT_FOR_DELIVERY",
   "DELIVERED",
 ];
-export function order(uid, id) {
-  const o = db
-    .prepare("SELECT * FROM orders WHERE uid=? AND id=?")
-    .get(uid, id);
-  check(o, "Order not found");
+function formatOrderRow(id, o) {
+  const created = Number(o.created);
   return {
     order_id: id,
-    created_at: o.created,
+    created_at: created,
     cart: JSON.parse(o.cart),
-    status: o.cancelled
+    status: Number(o.cancelled)
       ? "CANCELLED"
-      : stages[Math.min(4, Math.floor((Date.now() - o.created) / 15000))],
+      : stages[Math.min(4, Math.floor((Date.now() - created) / 15000))],
   };
 }
-export function run(uid, name, args) {
+export async function order(uid, id, client = null) {
+  let o;
+  if (usePg) {
+    const r = await (client || pool).query(
+      "SELECT * FROM orders WHERE uid=$1 AND id=$2",
+      [uid, id],
+    );
+    o = r.rows[0];
+  } else {
+    o = db.prepare("SELECT * FROM orders WHERE uid=? AND id=?").get(uid, id);
+  }
+  check(o, "Order not found");
+  return formatOrderRow(id, o);
+}
+export async function run(uid, name, args) {
   check(Object.hasOwn(specs, name), "Unknown tool");
   const f = z.object(specs[name][1]).strict().parse(args);
-  return transaction(() => {
-    const u = row(uid),
-      p = JSON.parse(u.profile);
+  async function exec(tx) {
+    const u = usePg
+      ? (
+          await tx.query("SELECT * FROM users WHERE id=$1 FOR UPDATE", [uid])
+        ).rows[0]
+      : db.prepare("SELECT * FROM users WHERE id=?").get(uid);
+    const p = JSON.parse(u.profile);
     const lines = JSON.parse(u.cart);
     function cart() {
       const items = lines.map((l) => {
@@ -373,42 +521,65 @@ export function run(uid, name, args) {
         cart().total <= Math.min(p.budget, f.max_total ?? Infinity),
         "Total exceeds the budget. Update your profile budget to allow more.",
       );
-      db.prepare("UPDATE users SET cart=?,preview=NULL WHERE id=?").run(
-        JSON.stringify(lines),
-        uid,
-      );
+      if (usePg) {
+        await tx.query("UPDATE users SET cart=$1,preview=NULL WHERE id=$2", [
+          JSON.stringify(lines),
+          uid,
+        ]);
+      } else {
+        db.prepare("UPDATE users SET cart=?,preview=NULL WHERE id=?").run(
+          JSON.stringify(lines),
+          uid,
+        );
+      }
       return cart();
     }
-    if (name === "track_order") return order(uid, f.order_id);
+    if (name === "track_order") return order(uid, f.order_id, tx);
     if (name === "cancel_order") {
       check(
-        ["PLACED", "ACCEPTED"].includes(order(uid, f.order_id).status),
+        ["PLACED", "ACCEPTED"].includes(
+          (await order(uid, f.order_id, tx)).status,
+        ),
         "Too late to cancel",
       );
-      db.prepare("UPDATE orders SET cancelled=1 WHERE uid=? AND id=?").run(
-        uid,
-        f.order_id,
-      );
-      return order(uid, f.order_id);
+      if (usePg) {
+        await tx.query(
+          "UPDATE orders SET cancelled=1 WHERE uid=$1 AND id=$2",
+          [uid, f.order_id],
+        );
+      } else {
+        db.prepare("UPDATE orders SET cancelled=1 WHERE uid=? AND id=?").run(
+          uid,
+          f.order_id,
+        );
+      }
+      return order(uid, f.order_id, tx);
     }
     const c = cart();
     check(lines.length, "Cart is empty");
     lines.forEach((l) => eligible(byDish.get(l.id)));
     check(c.total <= p.budget, "Above profile budget");
-    function preview(second) {
+    async function preview(second) {
       const v = {
         confirmation_id: opaque(),
         expires_at: Date.now() + 300000,
         second,
       };
-      db.prepare("UPDATE users SET preview=? WHERE id=?").run(
-        JSON.stringify(v),
-        uid,
-      );
+      if (usePg) {
+        await tx.query("UPDATE users SET preview=$1 WHERE id=$2", [
+          JSON.stringify(v),
+          uid,
+        ]);
+      } else {
+        db.prepare("UPDATE users SET preview=? WHERE id=?").run(
+          JSON.stringify(v),
+          uid,
+        );
+      }
       return v;
     }
     if (name === "preview_order") {
-      const { confirmation_id, expires_at } = preview(false);
+      const { confirmation_id, expires_at } = await preview(false);
       const warning = customAllergyWarning(p.other_allergies);
       return {
         ...c,
@@ -424,7 +595,7 @@ export function run(uid, name, args) {
           : {}),
       };
     }
-    const v = JSON.parse(u.preview);
+    const v = u.preview ? JSON.parse(u.preview) : null;
     check(
       v && v.confirmation_id === f.confirmation_id && v.expires_at > Date.now(),
       "Preview missing, stale or expired",
@@ -440,20 +611,51 @@ export function run(uid, name, args) {
       return {
         requires_extra_confirmation: true,
         total: c.total,
-        confirmation_id: preview(true).confirmation_id,
+        confirmation_id: (await preview(true)).confirmation_id,
       };
     const id = "TG-" + opaque().slice(0, 12);
-    db.prepare("INSERT INTO orders(id,uid,created,cart) VALUES(?,?,?,?)").run(
-      id,
-      uid,
-      Date.now(),
-      JSON.stringify(c),
-    );
-    db.prepare("UPDATE users SET cart='[]',preview=NULL WHERE id=?").run(uid);
+    const created = Date.now();
+    if (usePg) {
+      await tx.query(
+        "INSERT INTO orders(id,uid,created,cart) VALUES($1,$2,$3,$4)",
+        [id, uid, created, JSON.stringify(c)],
+      );
+      await tx.query("UPDATE users SET cart='[]',preview=NULL WHERE id=$1", [
+        uid,
+      ]);
+    } else {
+      db.prepare(
+        "INSERT INTO orders(id,uid,created,cart) VALUES(?,?,?,?)",
+      ).run(id, uid, created, JSON.stringify(c));
+      db.prepare("UPDATE users SET cart='[]',preview=NULL WHERE id=?").run(uid);
+    }
     return {
-      order: order(uid, id),
+      order: await order(uid, id, tx),
       total: c.total,
       requires_extra_confirmation: false,
     };
-  });
+  }
+  if (usePg) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await exec(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = await exec(null);
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
 }

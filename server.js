@@ -8,8 +8,16 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
-  db,
+  initDb,
+  usePg,
   row,
+  getUserByEmail,
+  createUser,
+  createAccount,
+  setProfile,
+  setChat,
+  clearPreviewIfMatch,
+  clearPreviewAndConfirm,
   profileSchema,
   opaque,
   issue,
@@ -105,41 +113,33 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (path === "/api/eval/token") {
         const p = profileSchema.parse(b);
-        return reply(
-          res,
-          201,
-          issue(
-            db
-              .prepare("INSERT INTO users(profile) VALUES(?)")
-              .run(JSON.stringify(p)).lastInsertRowid,
-          ),
-        );
+        return reply(res, 201, await issue(await createUser(p)));
       }
       const { email, password } = credentials.parse(b);
       if (path === "/api/signup") {
         const p = profileSchema.parse(b.profile),
           salt = opaque(),
           hash = await derive(password, salt, 64);
-        const inserted = db
-          .prepare(
-            "INSERT OR IGNORE INTO users(email,password,profile) VALUES(?,?,?)",
-          )
-          .run(email, salt + "." + hash.toString("hex"), JSON.stringify(p));
-        if (!inserted.changes)
+        const uid = await createAccount(
+          email,
+          salt + "." + hash.toString("hex"),
+          p,
+        );
+        if (!uid)
           return reply(res, 409, { error: "Email already registered" });
-        return reply(res, 201, issue(inserted.lastInsertRowid));
+        return reply(res, 201, await issue(uid));
       }
-      const u = db.prepare("SELECT * FROM users WHERE email=?").get(email);
+      const u = await getUserByEmail(email);
       const [salt, hash] = (u?.password || "dummy." + "00".repeat(64)).split(
         ".",
       );
       const test = await derive(password, salt, 64);
       if (!u || !timingSafeEqual(test, Buffer.from(hash, "hex")))
         return reply(res, 401, { error: "Invalid email or password" });
-      return reply(res, 200, issue(u.id));
+      return reply(res, 200, await issue(Number(u.id)));
     }
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1],
-      uid = token && identify(token);
+      uid = token && (await identify(token));
     if (!uid) return reply(res, 401, { error: "Valid bearer token required" });
     if (path === "/mcp") {
       if (!post)
@@ -155,7 +155,7 @@ const server = http.createServer(async (req, res) => {
           { description, inputSchema, outputSchema },
           async (args) => {
             try {
-              const data = run(uid, name, args);
+              const data = await run(uid, name, args);
               return {
                 structuredContent: data,
                 content: [{ type: "text", text: JSON.stringify(data) }],
@@ -179,19 +179,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (path === "/api/profile") {
       if (req.method === "GET")
-        return reply(res, 200, JSON.parse(row(uid).profile));
+        return reply(res, 200, JSON.parse((await row(uid)).profile));
       if (req.method === "PUT") {
         if (active.has(uid))
           return reply(res, 409, { error: "A chat turn is running" });
         const p = profileSchema.parse(await body(req));
-        db.prepare(
-          "UPDATE users SET profile=?,cart='[]',preview=NULL,chat='{}' WHERE id=?",
-        ).run(JSON.stringify(p), uid);
+        await setProfile(uid, p);
         return reply(res, 200, p);
       }
     }
     if (path.startsWith("/api/tools/") && post)
-      return reply(res, 200, run(uid, path.slice(11), await body(req)));
+      return reply(res, 200, await run(uid, path.slice(11), await body(req)));
     if (path === "/api/chat" && post) {
       const { text, acknowledge_unverified_allergies } = z
         .object({
@@ -210,7 +208,7 @@ const server = http.createServer(async (req, res) => {
           { requestInit: { headers: { Authorization: "Bearer " + token } } },
         );
         await client.connect(transport);
-        const u = row(uid),
+        const u = await row(uid),
           state = JSON.parse(u.chat);
         const result = await converse({
           text,
@@ -227,22 +225,15 @@ const server = http.createServer(async (req, res) => {
           },
         });
         if (result.kind === "paused" && JSON.parse(u.chat).confirm) {
-          db.prepare(
-            "UPDATE users SET preview=NULL WHERE id=? AND json_extract(preview,'$.confirmation_id')=?",
-          ).run(uid, JSON.parse(u.chat).confirm);
+          await clearPreviewIfMatch(uid, JSON.parse(u.chat).confirm);
         }
-        db.prepare("UPDATE users SET chat=? WHERE id=?").run(
-          JSON.stringify(state),
-          uid,
-        );
+        await setChat(uid, state);
         for (const chunk of result.message.match(/.{1,38}(?:\s|$)|\S+\s*/g) ||
           [])
           emit("delta", { text: chunk });
         emit("done", result);
       } catch (e) {
-        db.prepare(
-          "UPDATE users SET chat=json_remove(chat,'$.confirm'),preview=NULL WHERE id=?",
-        ).run(uid);
+        await clearPreviewAndConfirm(uid);
         emit("done", { kind: "error", message: message(e),...(e.code==="RATE_LIMITED"?{code:e.code,retry_at:e.retry_at}:{}) });
       } finally {
         active.delete(uid);
@@ -253,19 +244,34 @@ const server = http.createServer(async (req, res) => {
     }
     if (path.startsWith("/api/events/") && req.method === "GET") {
       const id = path.slice(12);
-      order(uid, id);
+      await order(uid, id);
       const emit = stream(res);
       let previous;
-      const tick = () => {
-        const o = order(uid, id);
+      let stopped = false;
+      const tick = async () => {
+        if (stopped) return;
+        const o = await order(uid, id);
         if (previous !== o.status)
           emit("status", { status: o.status, order_id: id });
         previous = o.status;
-        if (["DELIVERED", "CANCELLED"].includes(previous)) res.end();
+        if (["DELIVERED", "CANCELLED"].includes(previous)) {
+          stopped = true;
+          clearInterval(timer);
+          res.end();
+        }
       };
-      const timer = setInterval(tick, 1000);
-      res.on("close", () => clearInterval(timer));
-      tick();
+      const timer = setInterval(() => {
+        tick().catch(() => {
+          stopped = true;
+          clearInterval(timer);
+          res.end();
+        });
+      }, 1000);
+      res.on("close", () => {
+        stopped = true;
+        clearInterval(timer);
+      });
+      await tick();
       return;
     }
     return reply(res, 404, { error: "Route not found" });
@@ -274,12 +280,17 @@ const server = http.createServer(async (req, res) => {
     else res.end();
   }
 });
+await initDb();
 server.listen(
   Number(process.env.PORT ?? 3000),
   process.env.HOST || "0.0.0.0",
   () => {
     console.log(
-      "Twiggy Genie listening on http://localhost:" + server.address().port,
+      "Twiggy Genie listening on http://localhost:" +
+        server.address().port +
+        " (" +
+        (usePg ? "postgres" : "sqlite") +
+        ")",
     );
     process.send?.({ port: server.address().port });
   },
