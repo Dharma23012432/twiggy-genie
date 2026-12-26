@@ -10,7 +10,8 @@
     <header>
       <a class="brand" href="/"
         ><span class="mark">✳</span> Twiggy <i>Genie</i></a
-      ><button id="account">Account & preferences</button>
+      >
+      <a id="account" class="nav-btn" href="/profile">Profile</a>
     </header>
     <main>
       <section class="desk">
@@ -44,85 +45,19 @@
         <hr />
         <div class="total">Total <strong id="total">₹0</strong></div>
         <button class="primary" id="review" disabled>Review order</button>
+        <div id="ack-panel" hidden>
+          <p id="ack-warning" class="warn" role="alert"></p>
+          <label class="ack-check"
+            ><input type="checkbox" id="ack-box" />I understand custom allergies
+            cannot be fully verified</label
+          >
+          <button type="button" class="primary" id="ack-place" disabled>
+            Acknowledge &amp; place order
+          </button>
+        </div>
         <div id="tracking" aria-live="polite"></div>
       </aside>
     </main>
-    <dialog id="modal">
-      <form id="prefs">
-        <div class="modalhead">
-          <h2>Your preferences</h2>
-          <button type="button" id="close" aria-label="Close">×</button>
-        </div>
-        <label
-          >Account<select id="mode">
-            <option value="guest">Guest profile</option>
-            <option value="signup">Create an account</option>
-            <option value="login">Log in</option>
-          </select></label
-        >
-        <fieldset id="credentials" hidden>
-          <label>Email<input id="email" type="email" /></label
-          ><label
-            >Password<input id="password" type="password" minlength="8"
-          /></label>
-        </fieldset>
-        <fieldset id="profilefields">
-          <label
-            >City<select id="location">
-              <option>Bengaluru</option>
-              <option>Mumbai</option>
-              <option>Delhi</option>
-              <option>Chennai</option>
-              <option>Pune</option>
-              <option>Hyderabad</option>
-            </select></label
-          >
-          <label
-            >Delivery address<input
-              id="address"
-              maxlength="300"
-              placeholder="Street and building"
-          /></label>
-          <div class="pair">
-            <label
-              >Latitude<input
-                id="lat"
-                type="number"
-                step="any"
-                min="-90"
-                max="90" /></label
-            ><label
-              >Longitude<input
-                id="lng"
-                type="number"
-                step="any"
-                min="-180"
-                max="180"
-            /></label>
-          </div>
-          <label
-            >Diet<select id="diet">
-              <option value="veg">Vegetarian</option>
-              <option value="nonveg">Non-vegetarian</option>
-              <option value="jain">Jain</option>
-              <option value="eggetarian">Eggetarian</option>
-            </select></label
-          ><label
-            >Order budget (₹)<input
-              id="budget"
-              type="number"
-              min="1"
-              value="500"
-              required
-          /></label>
-          <div class="eyebrow">ALLERGENS TO EXCLUDE</div>
-          <div id="allergens"></div>
-        </fieldset>
-        <p id="formnote"></p>
-        <p role="alert" id="error"></p>
-        <button class="primary">Continue</button>
-      </form>
-    </dialog>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

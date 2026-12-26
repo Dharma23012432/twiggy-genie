@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sign up · Twiggy Genie</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="page-auth">
+    <header>
+      <a class="brand" href="/login"
+        ><span class="mark">✳</span> Twiggy <i>Genie</i></a
+      >
+      <a class="nav-btn" href="/login">Log in</a>
+    </header>
+    <main class="auth-main">
+      <section class="auth-card auth-card-wide" aria-labelledby="signup-title">
+        <div class="card-head">
+          <div class="eyebrow" id="step-label">STEP 1 OF 2</div>
+          <h1 id="signup-title">Create your account</h1>
+        </div>
+        <form id="signup-form" class="card-body">
+          <div id="step-1" class="step-pane">
+            <label
+              >Email<input
+                id="email"
+                type="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                required
+            /></label>
+            <label
+              >Password<input
+                id="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                placeholder="At least 8 characters"
+                required
+            /></label>
+            <label
+              >Confirm password<input
+                id="confirm-password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                placeholder="Re-enter password"
+                required
+            /></label>
+            <p id="step1-error" class="form-error" role="alert"></p>
+            <button class="primary" type="button" id="next-step">Next</button>
+          </div>
+
+          <div id="step-2" class="step-pane" hidden>
+            <div class="prefs-grid">
+              <label
+                >City<select id="location">
+                  <option>Bengaluru</option>
+                  <option>Mumbai</option>
+                  <option>Delhi</option>
+                  <option>Chennai</option>
+                  <option>Pune</option>
+                  <option>Hyderabad</option>
+                </select></label
+              >
+              <label
+                >Delivery address<input
+                  id="address"
+                  maxlength="300"
+                  placeholder="Street and building"
+              /></label>
+              <div class="loc-block span-full">
+                <div class="loc-row">
+                  <button type="button" id="geolocate">Use my location</button>
+                  <span id="locstatus" aria-live="polite"></span>
+                </div>
+              </div>
+              <label
+                >Diet<select id="diet">
+                  <option value="veg">Vegetarian</option>
+                  <option value="nonveg">Non-vegetarian</option>
+                  <option value="jain">Jain</option>
+                  <option value="eggetarian">Eggetarian</option>
+                </select></label
+              >
+              <label
+                >Order budget (₹)<input
+                  id="budget"
+                  type="number"
+                  min="1"
+                  value="500"
+                  required
+              /></label>
+              <div class="eyebrow span-full">ALLERGENS TO EXCLUDE</div>
+              <div id="allergens" class="span-full"></div>
+              <div class="other-allergy-block span-full">
+                <label for="other-allergy-input">Other allergy</label>
+                <div class="allergy-row">
+                  <input
+                    id="other-allergy-input"
+                    type="text"
+                    maxlength="60"
+                    placeholder="e.g. sesame, mushroom"
+                    autocomplete="off"
+                  />
+                  <button type="button" id="add-allergy">Add</button>
+                </div>
+                <div
+                  id="other-allergies"
+                  class="chips"
+                  aria-label="Custom allergies"
+                ></div>
+                <p id="allergy-warn" class="warn" role="note" hidden>
+                  Custom allergies are checked against dish names and any
+                  available ingredient data, but cannot be fully verified. You
+                  will be asked to acknowledge this warning on every order
+                  preview.
+                </p>
+              </div>
+            </div>
+            <p id="error" class="form-error" role="alert"></p>
+            <div class="action-row">
+              <button type="button" id="back-step">Back</button>
+              <button class="primary" type="submit" id="create-account">
+                Create account
+              </button>
+            </div>
+          </div>
+
+          <p class="auth-switch">
+            Already have an account? <a href="/login">Log in</a>
+          </p>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="/signup.js"></script>
+  </body>
+</html>

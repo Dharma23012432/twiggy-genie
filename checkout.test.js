@@ -30,7 +30,14 @@ for (const phrase of [
     const { chat, call } = await checkout();
     const result = await chat(phrase);
     assert.equal(result.kind, "placed");
+    assert.equal(result.message, "Your order is placed. You can track it here.");
+    assert.doesNotMatch(result.message, /TG-/);
+    assert.ok(result.order_id);
     assert.deepEqual(result.calls, ["place_order"]);
+    const statusReply = await chat("track my order");
+    assert.equal(statusReply.kind, "status");
+    assert.equal(statusReply.message, "Order status: Placed");
+    assert.doesNotMatch(statusReply.message, /TG-/);
     assert.equal(
       (await call("track_order", { order_id: result.order_id })).cart.total,
       343,

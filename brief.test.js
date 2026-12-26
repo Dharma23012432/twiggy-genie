@@ -39,7 +39,7 @@ test("fresh per-diet evaluation identity preserves profile and isolates cart", a
     const r = await fetch(app.base + "/api/profile", {
       headers: { Authorization: "Bearer " + t },
     });
-    assert.deepEqual(await r.json(), p);
+    assert.deepEqual(await r.json(), { ...p, other_allergies: [] });
   }
   const a = await app.token(profile),
     b = await app.token(profile);

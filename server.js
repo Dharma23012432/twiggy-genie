@@ -22,7 +22,14 @@ import { converse } from "./agent.js";
 const derive = promisify(scrypt);
 const assets = {
   "/": "index.html",
+  "/login": "login.html",
+  "/signup": "signup.html",
+  "/profile": "profile.html",
   "/app.js": "app.js",
+  "/shared.js": "shared.js",
+  "/login.js": "login.js",
+  "/signup.js": "signup.js",
+  "/profile.js": "profile.js",
   "/style.css": "style.css",
 };
 const mimes = { html: "text/html", js: "text/javascript", css: "text/css" };
@@ -186,8 +193,11 @@ const server = http.createServer(async (req, res) => {
     if (path.startsWith("/api/tools/") && post)
       return reply(res, 200, run(uid, path.slice(11), await body(req)));
     if (path === "/api/chat" && post) {
-      const { text } = z
-        .object({ text: z.string().trim().min(1).max(1500) })
+      const { text, acknowledge_unverified_allergies } = z
+        .object({
+          text: z.string().trim().min(1).max(1500),
+          acknowledge_unverified_allergies: z.boolean().optional(),
+        })
         .parse(await body(req));
       if (active.has(uid))
         return reply(res, 409, { error: "Finish the current turn first" });
@@ -206,6 +216,8 @@ const server = http.createServer(async (req, res) => {
           text,
           state,
           profile: JSON.parse(u.profile),
+          acknowledgeUnverifiedAllergies:
+            acknowledge_unverified_allergies === true,
           onUsage: (usage) => emit("model_usage", usage),
           tool: async (name, args) => {
             emit("tool", { name });

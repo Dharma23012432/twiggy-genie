@@ -28,6 +28,11 @@ export const profileSchema = z
     city: z.enum(cities),
     diet: z.enum(diets),
     allergens: z.array(z.enum(allergens)).default([]),
+    other_allergies: z
+      .array(z.string().trim().min(1).max(60))
+      .max(20)
+      .default([])
+      .transform((list) => [...new Set(list.map((s) => s.toLowerCase()))]),
     address: z.string().max(300).default(""),
     budget: z.number().int().positive().default(500),
     lat: z.number().min(-90).max(90).optional(),
@@ -37,7 +42,7 @@ export const profileSchema = z
     (p) => (p.lat == null) === (p.lng == null),
     "Supply both coordinates",
   );
-const centers = {
+export const centers = {
   Bengaluru: [12.9716, 77.5946],
   Mumbai: [19.076, 72.8777],
   Delhi: [28.6139, 77.209],
@@ -102,6 +107,18 @@ const clue = {
   dairy: /paneer|rasmalai/i,
   peanut: /peanut/i,
 };
+export function matchesCustomAllergy(d, term) {
+  const norm = (s) => String(s || "").toLowerCase().replaceAll("_", " ").trim();
+  const needle = norm(term);
+  if (!needle) return false;
+  const ingredients = Array.isArray(d.ingredients)
+    ? d.ingredients.join(" ")
+    : d.ingredients || "";
+  const haystack = [d.name, ingredients, ...(d.allergens || [])]
+    .map(norm)
+    .join(" ");
+  return haystack.includes(needle);
+}
 export function safe(d, p) {
   const veg = d.veg_type === "veg";
   return (
@@ -109,7 +126,16 @@ export function safe(d, p) {
       veg ||
       (p.diet === "eggetarian" && d.veg_type === "egg")) &&
     (p.diet !== "jain" || d.jain_friendly) &&
-    !p.allergens.some((a) => d.allergens.includes(a) || clue[a]?.test(d.name))
+    !p.allergens.some((a) => d.allergens.includes(a) || clue[a]?.test(d.name)) &&
+    !(p.other_allergies || []).some((a) => matchesCustomAllergy(d, a))
+  );
+}
+function customAllergyWarning(list) {
+  if (!list?.length) return null;
+  return (
+    "Custom allergies (" +
+    list.join(", ") +
+    ") are checked against dish names and any available ingredient data, but cannot be fully verified."
   );
 }
 const number = z.number().nonnegative();
@@ -192,11 +218,17 @@ export const specs = {
       confirmation_id: z.string(),
       expires_at: number,
       requires_extra_confirmation: z.boolean(),
+      requires_allergy_acknowledgement: z.boolean().optional(),
+      unverified_allergies: z.array(z.string()).optional(),
+      allergy_warning: z.string().optional(),
     },
   ],
   place_order: [
     "After explicit consent submit the preview ID. For a high total the first call returns a new challenge. Ask the user again before submitting it.",
-    { confirmation_id: z.string().min(1) },
+    {
+      confirmation_id: z.string().min(1),
+      acknowledge_unverified_allergies: z.boolean().optional(),
+    },
     {
       order: orderSchema.optional(),
       requires_extra_confirmation: z.boolean(),
@@ -377,11 +409,19 @@ export function run(uid, name, args) {
     }
     if (name === "preview_order") {
       const { confirmation_id, expires_at } = preview(false);
+      const warning = customAllergyWarning(p.other_allergies);
       return {
         ...c,
         confirmation_id,
         expires_at,
         requires_extra_confirmation: c.total > 2000,
+        ...(warning
+          ? {
+              requires_allergy_acknowledgement: true,
+              unverified_allergies: p.other_allergies,
+              allergy_warning: warning,
+            }
+          : {}),
       };
     }
     const v = JSON.parse(u.preview);
@@ -389,6 +429,13 @@ export function run(uid, name, args) {
       v && v.confirmation_id === f.confirmation_id && v.expires_at > Date.now(),
       "Preview missing, stale or expired",
     );
+    if (p.other_allergies?.length) {
+      check(
+        f.acknowledge_unverified_allergies === true,
+        customAllergyWarning(p.other_allergies) +
+          " Please acknowledge this warning before placing your order.",
+      );
+    }
     if (c.total > 2000 && !v.second)
       return {
         requires_extra_confirmation: true,

@@ -9,8 +9,17 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(app.base);
+  await page.waitForURL("**/login");
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await page.waitForURL("**/signup");
+  await page.locator("#email").fill("smoke@example.org");
+  await page.locator("#password").fill("smoke-pass-123");
+  await page.locator("#confirm-password").fill("smoke-pass-123");
+  await page.getByRole("button", { name: "Next" }).click();
   await page.locator("#budget").fill("1000");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(app.base + "/");
+  await page.getByRole("link", { name: "Profile" }).waitFor();
   await page.getByRole("button", { name: "Find me a dosa" }).click();
   await page
     .locator("#items")
@@ -39,13 +48,25 @@ try {
   await say("yes place this order.");
   await page
     .locator("#tracking")
-    .getByText(/placed/)
+    .getByText(/^Order status: Placed$/)
+    .waitFor();
+  await page
+    .locator("#feed")
+    .getByText("Your order is placed. You can track it here.")
     .waitFor();
   await page
     .locator("#feed")
     .getByText(/^Order placed\./i)
     .waitFor();
+  assert.doesNotMatch(await page.locator("#feed").innerText(), /TG-/);
+  assert.doesNotMatch(await page.locator("#tracking").innerText(), /TG-/);
   await page.locator("#items").getByText("Your cart is empty.").waitFor();
+  await say("Find me a dosa");
+  await page
+    .locator("#items")
+    .getByText(/1 × .*dosa/i)
+    .waitFor();
+  assert.equal((await page.locator("#tracking").innerText()).trim(), "");
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(
     await page.evaluate(

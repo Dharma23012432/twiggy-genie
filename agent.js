@@ -6,15 +6,30 @@ const names = [
 ].sort((a, b) => b.length - a.length);
 const words = { one: 1, two: 2, three: 3, four: 4, five: 5 };
 const count = (s) => words[s] || Number(s);
-export async function converse({ text, state, profile, tool, onUsage }) {
+export async function converse({
+  text,
+  state,
+  profile,
+  tool,
+  onUsage,
+  acknowledgeUnverifiedAllergies = false,
+}) {
   const t = text
     .trim()
     .toLowerCase()
     .replace(/biryanis/g, "biryani");
-  const say = (kind, message) => ({ kind, message });
+  const say = (kind, message, extra = {}) => ({ kind, message, ...extra });
+  const customAllergies = profile.other_allergies || [];
   async function preview() {
     const p = await tool("preview_order", {});
     state.confirm = p.confirmation_id;
+    const allergyMeta = p.requires_allergy_acknowledgement
+      ? {
+          requires_allergy_acknowledgement: true,
+          unverified_allergies: p.unverified_allergies,
+          allergy_warning: p.allergy_warning,
+        }
+      : {};
     return say(
       "preview",
       p.items.map((d) => d.quantity + " × " + d.name).join(", ") +
@@ -24,23 +39,54 @@ export async function converse({ text, state, profile, tool, onUsage }) {
         (p.requires_extra_confirmation
           ? "Orders above ₹2,000 need two confirmations. "
           : "") +
-        "Place this order?",
+        (p.allergy_warning
+          ? "Warning: " +
+            p.allergy_warning +
+            ' Check the acknowledgement box or reply "yes, I acknowledge" to place this order.'
+          : "Place this order?"),
+      allergyMeta,
     );
   }
   const answer = t
     .replace(/[,!\.]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  const acknowledgedByText =
+    /^(?:(?:yes|yep|yeah)(?: please)? )?(?:i )?(?:acknowledge|understand)(?: (?:the warning|custom allergies|and place (?:it|(?:this|the) order)))?(?: please)?$/.test(
+      answer,
+    );
   const approves =
+    acknowledgedByText ||
     /^(?:(?:yes|yep|yeah)(?: please)?(?: (?:go ahead|place (?:it|(?:this|the) order)|confirm))?|confirm|place it|go ahead)(?: please)?$/.test(
       answer,
     );
   if (approves) {
     if (!state.confirm)
       return say("clarify", "Which dish would you like to order?");
+    const acknowledged = acknowledgeUnverifiedAllergies || acknowledgedByText;
+    if (customAllergies.length && !acknowledged) {
+      const warning =
+        "Custom allergies (" +
+        customAllergies.join(", ") +
+        ") are checked against dish names and any available ingredient data, but cannot be fully verified.";
+      return say(
+        "preview",
+        "Warning: " +
+          warning +
+          ' Please check the acknowledgement box or reply "yes, I acknowledge" before I place this order.',
+        {
+          requires_allergy_acknowledgement: true,
+          unverified_allergies: customAllergies,
+          allergy_warning: warning,
+        },
+      );
+    }
     let r;
     try {
-      r = await tool("place_order", { confirmation_id: state.confirm });
+      r = await tool("place_order", {
+        confirmation_id: state.confirm,
+        ...(acknowledged ? { acknowledge_unverified_allergies: true } : {}),
+      });
     } catch (e) {
       if (!/Preview missing, stale or expired/.test(e.message)) throw e;
       return preview();
@@ -58,7 +104,7 @@ export async function converse({ text, state, profile, tool, onUsage }) {
     return {
       ...say(
         "placed",
-        "Order " + state.order + " is placed. You can track it here.",
+        "Your order is placed. You can track it here.",
       ),
       order_id: state.order,
     };
@@ -77,9 +123,10 @@ export async function converse({ text, state, profile, tool, onUsage }) {
       t.includes("cancel") ? "cancel_order" : "track_order",
       { order_id: state.order },
     );
+    const statusText = r.status.replaceAll("_", " ").toLowerCase();
     return say(
       "status",
-      r.order_id + " · " + r.status.replaceAll("_", " ").toLowerCase(),
+      "Order status: " + statusText[0].toUpperCase() + statusText.slice(1),
     );
   }
   const cart = await tool("view_cart", {});

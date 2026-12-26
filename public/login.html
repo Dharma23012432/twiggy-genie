@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Log in · Twiggy Genie</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="page-auth">
+    <header>
+      <a class="brand" href="/login"
+        ><span class="mark">✳</span> Twiggy <i>Genie</i></a
+      >
+      <a class="nav-btn" href="/signup">Sign up</a>
+    </header>
+    <main class="auth-main">
+      <section class="auth-card" aria-labelledby="login-title">
+        <div class="card-head">
+          <div class="eyebrow">WELCOME BACK</div>
+          <h1 id="login-title">Log in</h1>
+        </div>
+        <form id="login-form" class="card-body">
+          <label
+            >Email<input
+              id="email"
+              type="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+          /></label>
+          <label
+            >Password<input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="8"
+              placeholder="At least 8 characters"
+              required
+          /></label>
+          <p id="error" role="alert"></p>
+          <button class="primary" type="submit">Log in</button>
+          <p class="auth-switch">
+            New to Twiggy Genie? <a href="/signup">Create an account</a>
+          </p>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="/login.js"></script>
+  </body>
+</html>
